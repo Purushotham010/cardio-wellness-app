@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import {
   adaptVitalsAction,
@@ -34,23 +34,16 @@ export default function Home() {
     }
   }, []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
-    } catch (error) {
-      console.error("Failed to save history to localStorage", error);
-    }
-  }, [history]);
-
-  const handleAnalysisComplete = async (rawVitals: Vitals) => {
+  const handleAnalysisComplete = useCallback(async (rawVitals: Vitals) => {
     setIsProcessing(true);
     setVitals(null);
     setInsight(null);
 
     try {
+      const currentHistory = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
       const historicalData =
-        history.length > 0
-          ? JSON.stringify(history)
+        currentHistory.length > 0
+          ? JSON.stringify(currentHistory)
           : 'No historical data available.';
 
       const adaptedVitalsOutput = await adaptVitalsAction({
@@ -74,7 +67,11 @@ export default function Home() {
         date: new Date().toISOString(),
         ...adaptedVitalsOutput,
       };
-      setHistory(prev => [newHistoryEntry, ...prev].slice(0, 10));
+
+      const updatedHistory = [newHistoryEntry, ...currentHistory].slice(0, 10);
+      setHistory(updatedHistory);
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(updatedHistory));
+
     } catch (e) {
       const errorMessage =
         'An error occurred during AI processing. Please try again.';
@@ -87,7 +84,7 @@ export default function Home() {
     } finally {
       setIsProcessing(false);
     }
-  };
+  }, [toast]);
 
   return (
     <div className="flex min-h-screen w-full flex-col">
