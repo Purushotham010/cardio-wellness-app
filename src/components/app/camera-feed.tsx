@@ -3,9 +3,10 @@
 import { useState, useRef, useCallback } from 'react';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Activity, Camera, CameraOff, VideoOff } from 'lucide-react';
+import { Activity, Camera, CameraOff, VideoOff, XCircle } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import type { Vitals } from '@/app/types';
+import { useToast } from '@/hooks/use-toast';
 
 interface CameraFeedProps {
   onAnalysisComplete: (vitals: Vitals) => void;
@@ -17,6 +18,8 @@ export function CameraFeed({ onAnalysisComplete, isProcessing }: CameraFeedProps
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const analysisTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const { toast } = useToast();
 
   const startCamera = useCallback(async () => {
     try {
@@ -28,9 +31,13 @@ export function CameraFeed({ onAnalysisComplete, isProcessing }: CameraFeedProps
       setIsCameraOn(true);
     } catch (err) {
       console.error('Error accessing camera:', err);
-      alert('Could not access the camera. Please ensure you have a camera enabled and have granted permission.');
+      toast({
+        variant: 'destructive',
+        title: 'Camera Error',
+        description: 'Could not access the camera. Please ensure you have a camera enabled and have granted permission.',
+      });
     }
-  }, []);
+  }, [toast]);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -45,12 +52,15 @@ export function CameraFeed({ onAnalysisComplete, isProcessing }: CameraFeedProps
 
   const handleStartAnalysis = () => {
     if (!isCameraOn) {
-      alert('Please turn on the camera first.');
+       toast({
+        title: 'Camera Off',
+        description: 'Please turn on the camera first.',
+      });
       return;
     }
     setIsAnalyzing(true);
-    // Simulate analysis time (e.g., 7 seconds)
-    setTimeout(() => {
+    
+    analysisTimeoutRef.current = setTimeout(() => {
       const mockVitals: Vitals = {
         heartRate: Math.floor(Math.random() * (100 - 60 + 1)) + 60,
         respirationRate: Math.floor(Math.random() * (20 - 12 + 1)) + 12,
@@ -65,7 +75,9 @@ export function CameraFeed({ onAnalysisComplete, isProcessing }: CameraFeedProps
   };
   
   const handleStopAnalysis = () => {
-    stopCamera();
+    if (analysisTimeoutRef.current) {
+      clearTimeout(analysisTimeoutRef.current);
+    }
     setIsAnalyzing(false);
   }
 
@@ -111,14 +123,24 @@ export function CameraFeed({ onAnalysisComplete, isProcessing }: CameraFeedProps
           {isCameraOn ? <CameraOff /> : <Camera />}
           <span>{isCameraOn ? 'Turn Off Camera' : 'Turn On Camera'}</span>
         </Button>
-        <Button
-          onClick={handleStartAnalysis}
-          disabled={!isCameraOn || isAnalyzing || isProcessing}
-          className="bg-accent text-accent-foreground hover:bg-accent/90"
-        >
-          <Activity />
-          <span>Start Analysis</span>
-        </Button>
+        {isAnalyzing ? (
+            <Button
+              onClick={handleStopAnalysis}
+              variant="destructive"
+            >
+              <XCircle />
+              <span>Stop Analysis</span>
+            </Button>
+        ) : (
+            <Button
+              onClick={handleStartAnalysis}
+              disabled={!isCameraOn || isAnalyzing || isProcessing}
+              className="bg-accent text-accent-foreground hover:bg-accent/90"
+            >
+              <Activity />
+              <span>Start Analysis</span>
+            </Button>
+        )}
       </CardFooter>
     </Card>
   );

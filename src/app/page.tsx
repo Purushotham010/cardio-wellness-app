@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import {
   adaptVitalsAction,
@@ -34,7 +34,7 @@ export default function Home() {
     }
   }, []);
 
-  const handleAnalysisComplete = useCallback(async (rawVitals: Vitals) => {
+  const handleAnalysisComplete = async (rawVitals: Vitals) => {
     setIsProcessing(true);
     setVitals(null);
     setInsight(null);
@@ -84,7 +84,7 @@ export default function Home() {
     } finally {
       setIsProcessing(false);
     }
-  }, [toast]);
+  };
 
   return (
     <div className="flex min-h-screen w-full flex-col">
