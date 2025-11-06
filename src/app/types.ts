@@ -21,5 +21,7 @@ export interface Insight {
 }
 
 export interface HistoryEntry extends RefinedVitals {
+  id: string;
   date: string;
+  userId: string;
 }

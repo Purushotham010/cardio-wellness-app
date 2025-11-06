@@ -1,11 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import {
-  adaptVitalsAction,
-  generateInsightsAction,
-} from '@/lib/actions';
+import { adaptVitalsAction, generateInsightsAction } from '@/lib/actions';
 import type { Vitals, RefinedVitals, Insight, HistoryEntry } from './types';
 import { Header } from '@/components/app/header';
 import { CameraFeed } from '@/components/app/camera-feed';
@@ -13,37 +10,54 @@ import { VitalsDisplay } from '@/components/app/vitals-display';
 import { InsightsDisplay } from '@/components/app/insights-display';
 import { HistoryTable } from '@/components/app/history-table';
 import { Card, CardContent } from '@/components/ui/card';
-
-const HISTORY_STORAGE_KEY = 'cardioai-history';
+import { useCollection, useFirebase, useUser } from '@/firebase';
+import AuthForm from '@/components/app/auth-form';
+import {
+  collection,
+  addDoc,
+  orderBy,
+  query,
+  limit,
+} from 'firebase/firestore';
 
 export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [vitals, setVitals] = useState<RefinedVitals | null>(null);
   const [insight, setInsight] = useState<Insight | null>(null);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
+  const { firestore } = useFirebase();
 
-  useEffect(() => {
-    try {
-      const storedHistory = localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (storedHistory) {
-        setHistory(JSON.parse(storedHistory));
-      }
-    } catch (error) {
-      console.error("Failed to load history from localStorage", error);
-    }
-  }, []);
+  const historyQuery = useMemo(() => {
+    if (!user || !firestore) return null;
+    return query(
+      collection(firestore, `users/${user.uid}/vitalSigns`),
+      orderBy('date', 'desc'),
+      limit(10)
+    );
+  }, [user, firestore]);
+
+  const { data: history, isLoading: isHistoryLoading } =
+    useCollection<HistoryEntry>(historyQuery);
 
   const handleAnalysisComplete = async (rawVitals: Vitals) => {
+    if (!user || !firestore) {
+      toast({
+        variant: 'destructive',
+        title: 'Not Signed In',
+        description: 'You must be signed in to save your analysis.',
+      });
+      return;
+    }
+
     setIsProcessing(true);
     setVitals(null);
     setInsight(null);
 
     try {
-      const currentHistory = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
       const historicalData =
-        currentHistory.length > 0
-          ? JSON.stringify(currentHistory)
+        history && history.length > 0
+          ? JSON.stringify(history)
           : 'No historical data available.';
 
       const adaptedVitalsOutput = await adaptVitalsAction({
@@ -63,18 +77,20 @@ export default function Home() {
       });
       setInsight(insightOutput);
 
-      const newHistoryEntry: HistoryEntry = {
+      const newHistoryEntry = {
         date: new Date().toISOString(),
         ...adaptedVitalsOutput,
+        userId: user.uid,
       };
 
-      const updatedHistory = [newHistoryEntry, ...currentHistory].slice(0, 10);
-      setHistory(updatedHistory);
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(updatedHistory));
-
-    } catch (e) {
+      const historyCollectionRef = collection(
+        firestore,
+        `users/${user.uid}/vitalSigns`
+      );
+      await addDoc(historyCollectionRef, newHistoryEntry);
+    } catch (e: any) {
       const errorMessage =
-        'An error occurred during AI processing. Please try again.';
+        e.message || 'An error occurred during AI processing. Please try again.';
       toast({
         variant: 'destructive',
         title: 'AI Error',
@@ -85,6 +101,18 @@ export default function Home() {
       setIsProcessing(false);
     }
   };
+
+  if (isUserLoading) {
+    return (
+      <div className="flex min-h-screen w-full flex-col items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthForm />;
+  }
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -104,7 +132,7 @@ export default function Home() {
               explanation={vitals?.explanation}
               isLoading={isProcessing}
             />
-            <HistoryTable history={history} />
+            <HistoryTable history={history || []} isLoading={isHistoryLoading} />
           </div>
         </div>
         <Card className="mx-auto mt-8 max-w-7xl">
@@ -113,6 +141,7 @@ export default function Home() {
               <span className="font-semibold">Disclaimer:</span> CardioAI
               Wellness provides estimates for wellness monitoring and is not a
               medical device. The results should not be used for clinical
+
               diagnosis. Consult a healthcare professional for any health
               concerns.
             </p>
