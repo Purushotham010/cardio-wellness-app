@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the CardioAI Wellness application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "User's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "User's last name."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "User's date of birth.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "firstName",
+        "lastName"
+      ]
+    },
+    "VitalSign": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "VitalSign",
+      "type": "object",
+      "description": "Represents a set of vital signs recorded for a user at a specific time.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the vital sign record."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N VitalSign)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the vital signs were recorded.",
+          "format": "date-time"
+        },
+        "heartRate": {
+          "type": "number",
+          "description": "Heart rate in BPM."
+        },
+        "respirationRate": {
+          "type": "number",
+          "description": "Respiration rate per minute."
+        },
+        "systolicBloodPressure": {
+          "type": "number",
+          "description": "Systolic blood pressure (SBP)."
+        },
+        "diastolicBloodPressure": {
+          "type": "number",
+          "description": "Diastolic blood pressure (DBP)."
+        },
+        "stressIndex": {
+          "type": "number",
+          "description": "Stress index (0-1 scale)."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "heartRate",
+        "respirationRate",
+        "systolicBloodPressure",
+        "diastolicBloodPressure",
+        "stressIndex"
+      ]
+    },
+    "Insight": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Insight",
+      "type": "object",
+      "description": "Represents a personalized adaptive insight generated for a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the insight."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Insight)"
+        },
+        "vitalSignId": {
+          "type": "string",
+          "description": "Reference to VitalSign. (Relationship: VitalSign 1:N Insight)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the insight was generated.",
+          "format": "date-time"
+        },
+        "summary": {
+          "type": "string",
+          "description": "Summary of the cardiovascular condition and trends."
+        },
+        "recommendation1": {
+          "type": "string",
+          "description": "First personalized recommendation."
+        },
+        "recommendation2": {
+          "type": "string",
+          "description": "Second personalized recommendation."
+        },
+        "recommendation3": {
+          "type": "string",
+          "description": "Third personalized recommendation."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "vitalSignId",
+        "timestamp",
+        "summary",
+        "recommendation1",
+        "recommendation2",
+        "recommendation3"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles.  Access is restricted to the user themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/vitalSigns/{vitalSignId}",
+        "definition": {
+          "entityName": "VitalSign",
+          "schema": {
+            "$ref": "#/backend/entities/VitalSign"
+          },
+          "description": "Stores vital sign records for each user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "vitalSignId",
+              "description": "The unique identifier for the vital sign record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/insights/{insightId}",
+        "definition": {
+          "entityName": "Insight",
+          "schema": {
+            "$ref": "#/backend/entities/Insight"
+          },
+          "description": "Stores personalized insights generated for each user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "insightId",
+              "description": "The unique identifier for the insight."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure data privacy, security, and efficient querying for the CardioAI Wellness application. It follows the principle of Authorization Independence by using path-based ownership for user-related data. Each user's data (vital signs and insights) is stored under their respective user document. This approach eliminates the need for complex security rules that rely on hierarchical `get()` calls, thus simplifying security rule implementation and improving performance. Specifically:\n\n*   `/users/{userId}`: Stores user profiles.  Access is restricted to the user themselves.\n*   `/users/{userId}/vitalSigns/{vitalSignId}`: Stores vital sign records for each user. Security rules will ensure that only the user can access their own vital signs. This parent/child structure enforces ownership.  The `userId` field within the `vitalSign` document is redundant but critical for authorization independence - enabling simpler rules that don't require traversing up the hierarchy.\n*   `/users/{userId}/insights/{insightId}`: Stores personalized insights generated for each user. Only the user can access their own insights. The `userId` field within the `insight` document is redundant but critical for authorization independence.\n\nThis structure supports QAPs (Rules Are Not Filters) by enabling secure `list` operations.  Listing vital signs or insights under a user requires only a simple rule checking the user's ID, preventing unauthorized access to other users' data.  The path-based ownership model makes this straightforward.\n\nThe decision to structure the data this way is based on the application requirements and the desire to optimize for security, scalability, and maintainability. The user-centric approach ensures that data is organized logically and access can be controlled effectively."
+  }
+}
