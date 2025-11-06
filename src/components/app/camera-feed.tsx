@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Activity, Camera, CameraOff, Video, VideoOff } from 'lucide-react';
+import { Activity, Camera, CameraOff, VideoOff } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import type { Vitals } from '@/app/types';
 
