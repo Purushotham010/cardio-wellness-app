@@ -10,15 +10,15 @@ import { VitalsDisplay } from '@/components/app/vitals-display';
 import { InsightsDisplay } from '@/components/app/insights-display';
 import { HistoryTable } from '@/components/app/history-table';
 import { Card, CardContent } from '@/components/ui/card';
-import { useCollection, useFirebase, useUser } from '@/firebase';
-import AuthForm from '@/components/app/auth-form';
 import {
-  collection,
-  addDoc,
-  orderBy,
-  query,
-  limit,
-} from 'firebase/firestore';
+  useCollection,
+  useFirestore,
+  useUser,
+  addDocumentNonBlocking,
+  useMemoFirebase,
+} from '@/firebase';
+import AuthForm from '@/components/app/auth-form';
+import { collection, orderBy, query, limit } from 'firebase/firestore';
 
 export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -26,9 +26,9 @@ export default function Home() {
   const [insight, setInsight] = useState<Insight | null>(null);
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
-  const { firestore } = useFirebase();
+  const firestore = useFirestore();
 
-  const historyQuery = useMemo(() => {
+  const historyQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return query(
       collection(firestore, `users/${user.uid}/vitalSigns`),
@@ -87,7 +87,7 @@ export default function Home() {
         firestore,
         `users/${user.uid}/vitalSigns`
       );
-      await addDoc(historyCollectionRef, newHistoryEntry);
+      addDocumentNonBlocking(historyCollectionRef, newHistoryEntry);
     } catch (e: any) {
       const errorMessage =
         e.message || 'An error occurred during AI processing. Please try again.';
@@ -141,7 +141,6 @@ export default function Home() {
               <span className="font-semibold">Disclaimer:</span> CardioAI
               Wellness provides estimates for wellness monitoring and is not a
               medical device. The results should not be used for clinical
-
               diagnosis. Consult a healthcare professional for any health
               concerns.
             </p>
