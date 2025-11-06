@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { adaptVitalsAction, generateInsightsAction } from '@/lib/actions';
 import type { Vitals, RefinedVitals, Insight, HistoryEntry } from './types';
@@ -77,10 +77,19 @@ export default function Home() {
       });
       setInsight(insightOutput);
 
+      // Create the new entry for Firestore
       const newHistoryEntry = {
+        // Omitting 'id' as Firestore will generate it
         date: new Date().toISOString(),
-        ...adaptedVitalsOutput,
-        userId: user.uid,
+        refinedHeartRate: adaptedVitalsOutput.refinedHeartRate,
+        refinedRespirationRate: adaptedVitalsOutput.refinedRespirationRate,
+        refinedSystolicBloodPressure:
+          adaptedVitalsOutput.refinedSystolicBloodPressure,
+        refinedDiastolicBloodPressure:
+          adaptedVitalsOutput.refinedDiastolicBloodPressure,
+        refinedStressIndex: adaptedVitalsOutput.refinedStressIndex,
+        explanation: adaptedVitalsOutput.explanation,
+        userId: user.uid, // Ensure userId is included
       };
 
       const historyCollectionRef = collection(
